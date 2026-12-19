@@ -1,9 +1,16 @@
 package com.naufal.hawaweather
 
 import android.annotation.SuppressLint
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -11,12 +18,14 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import android.widget.FrameLayout
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -83,6 +92,98 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun isAndroidApp(): Boolean = true
+
+        @JavascriptInterface
+        fun canPinWidgets(): Boolean =
+            AppWidgetManager.getInstance(activity).isRequestPinAppWidgetSupported
+
+        @JavascriptInterface
+        fun pinWeatherWidget(): Boolean = activity.requestPinWidget(HawaWidget::class.java)
+
+        @JavascriptInterface
+        fun pinClockWidget(): Boolean = activity.requestPinWidget(HawaClockWidget::class.java)
+    }
+
+    fun requestPinWidget(providerClass: Class<*>): Boolean {
+        val mgr = AppWidgetManager.getInstance(this)
+        if (!mgr.isRequestPinAppWidgetSupported) return false
+        val provider = ComponentName(this, providerClass)
+        return mgr.requestPinAppWidget(provider, null, null)
+    }
+
+    private fun hasAnyPinnedWidget(): Boolean {
+        val mgr = AppWidgetManager.getInstance(this)
+        val weatherIds = mgr.getAppWidgetIds(ComponentName(this, HawaWidget::class.java))
+        val clockIds = mgr.getAppWidgetIds(ComponentName(this, HawaClockWidget::class.java))
+        return weatherIds.isNotEmpty() || clockIds.isNotEmpty()
+    }
+
+    private fun buildWidgetPromoBanner(container: FrameLayout): View? {
+        val mgr = AppWidgetManager.getInstance(this)
+        if (!mgr.isRequestPinAppWidgetSupported || hasAnyPinnedWidget()) return null
+        val uiPrefs = getSharedPreferences("hawa_ui_prefs", Context.MODE_PRIVATE)
+        if (uiPrefs.getBoolean("widget_banner_dismissed", false)) return null
+
+        val dp = resources.displayMetrics.density
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((14 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#EE1B2030"))
+                cornerRadius = 16 * dp
+                setStroke((1 * dp).toInt(), Color.parseColor("#33FFFFFF"))
+            }
+            elevation = 8 * dp
+        }
+
+        val label = TextView(this).apply {
+            text = "🌤️ Pasang Widget Cuaca di layar utama"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val pinBtn = TextView(this).apply {
+            text = "Pasang"
+            setTextColor(Color.parseColor("#070A14"))
+            textSize = 12.5f
+            setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#7DD3FC"))
+                cornerRadius = 10 * dp
+            }
+            setOnClickListener {
+                requestPinWidget(HawaClockWidget::class.java)
+                uiPrefs.edit().putBoolean("widget_banner_dismissed", true).apply()
+                container.removeView(card)
+            }
+        }
+
+        val closeBtn = TextView(this).apply {
+            text = "✕"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 14f
+            setPadding((10 * dp).toInt(), (4 * dp).toInt(), (6 * dp).toInt(), (4 * dp).toInt())
+            setOnClickListener {
+                uiPrefs.edit().putBoolean("widget_banner_dismissed", true).apply()
+                container.removeView(card)
+            }
+        }
+
+        card.addView(label)
+        card.addView(pinBtn)
+        card.addView(closeBtn)
+
+        val lp = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM,
+        ).apply {
+            setMargins((14 * dp).toInt(), 0, (14 * dp).toInt(), (14 * dp).toInt())
+        }
+        card.layoutParams = lp
+        return card
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -222,13 +323,18 @@ class MainActivity : ComponentActivity() {
             loadUrl("file:///android_asset/index.html")
         }
 
-        // Request location permission for weather coordinates
-        locationPermissionLauncher.launch(
-            arrayOf(
-                android.Manifest.permission.ACCESS_FINE_LOCATION,
-                android.Manifest.permission.ACCESS_COARSE_LOCATION
-            )
+        // Request location + notification permissions (Android 13+) for weather & rain alerts
+        val permissions = mutableListOf(
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissions.add(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        locationPermissionLauncher.launch(permissions.toTypedArray())
+
+        // Schedule background weather summary & rain alert worker
+        WeatherAlertWorker.schedule(this)
 
         // Wrap WebView in FrameLayout container so WindowInsets (status bar / punch hole / navigation bar)
         // are physically applied to the container, preventing status bar collision with the header
@@ -239,6 +345,8 @@ class MainActivity : ComponentActivity() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             ))
         }
+
+        buildWidgetPromoBanner(container)?.let { container.addView(it) }
 
         ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
