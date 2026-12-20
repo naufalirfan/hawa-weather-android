@@ -72,7 +72,17 @@ class MainActivity : ComponentActivity() {
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { _ -> }
+    ) { grants ->
+        val locationGranted = grants[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (locationGranted) {
+            if (::web.isInitialized) {
+                web.reload()
+            }
+            HawaWidget.refreshAll(this)
+            HawaClockWidget.refreshAll(this)
+        }
+    }
 
     fun startNativeGoogleSignIn() {
         // Sign out first so user can choose account or switch account if desired
