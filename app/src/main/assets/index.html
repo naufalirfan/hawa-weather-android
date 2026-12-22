@@ -759,7 +759,7 @@
 
           <!-- Required RainViewer & Map Attribution -->
           <div class="flex items-center justify-between gap-2 text-[10.5px] text-[#8E929B] mt-2 px-1">
-            <span>Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener noreferrer" class="underline decoration-white/25 hover:text-white">RainViewer</a> • Map: CartoDB</span>
+            <span>Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener noreferrer" class="underline decoration-white/25 hover:text-white">RainViewer</a> • Map: Esri</span>
             <span id="radar-mode-badge" class="text-[#A5B4FC] font-medium shrink-0">Past 2h</span>
           </div>
         </section>
@@ -2136,10 +2136,13 @@
             attributionControl: false
           });
 
-          // High-contrast CartoDB Dark Matter Base Map (Crisp roads, topography & labels)
-          L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-            subdomains: 'abcd',
+          // 100% Free Esri World Dark Gray Base + City Labels (No API Key Required)
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
             maxZoom: 16
+          }).addTo(this.map);
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 16,
+            zIndex: 250
           }).addTo(this.map);
 
           const pinIcon = L.divIcon({
