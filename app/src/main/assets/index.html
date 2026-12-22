@@ -953,6 +953,28 @@
             </div>
           </div>
         </div>
+
+        <!-- 4. ABOUT & FEEDBACK (Tentang & Masukan) -->
+        <div>
+          <div id="label-group-about" class="text-[12.5px] font-semibold text-[#8E929B] px-2 pb-2">Tentang &amp; Masukan</div>
+          <div class="matte-card divide-y divide-white/[0.06] overflow-hidden">
+            <button id="btn-open-feedback" type="button" class="w-full flex items-center justify-between gap-3 px-5 py-4 hover:bg-white/[0.04] active:bg-white/[0.07] transition text-left">
+              <div class="min-w-0 pr-2">
+                <div id="label-open-feedback" class="text-[14.5px] font-medium text-white">Kirim Kritik &amp; Saran</div>
+                <div id="desc-open-feedback" class="text-[12px] text-[#8E929B] mt-0.5 leading-snug">Beri tahu apa yang kurang atau fitur yang kamu inginkan di Hawa Weather.</div>
+              </div>
+              <span id="badge-open-feedback" class="px-3 py-1 rounded-full text-[11.5px] font-semibold neon-pill-active shrink-0">Kirim</span>
+            </button>
+
+            <button id="btn-open-about" type="button" class="w-full flex items-center justify-between gap-3 px-5 py-4 hover:bg-white/[0.04] active:bg-white/[0.07] transition text-left">
+              <div class="min-w-0 pr-2">
+                <div id="label-open-about" class="text-[14.5px] font-medium text-white">Tentang Hawa Weather</div>
+                <div id="desc-open-about" class="text-[12px] text-[#8E929B] mt-0.5 leading-snug">Versi aplikasi, sumber data cuaca &amp; informasi pengembang.</div>
+              </div>
+              <span id="about-version-pill" class="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-white/[0.08] text-white/80 shrink-0">v1.1.9</span>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -985,6 +1007,50 @@
             Memicu intent sistem Android (SHOW_ALARMS). Di browser desktop, panel jam ini tampil sebagai fallback.
           </p>
           <div id="clock-alarm-list" class="space-y-2 mt-4 text-left"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         FEEDBACK / KRITIK & SARAN MODAL (#feedback-modal)
+    ===================================================================== -->
+    <div id="feedback-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+      <div class="w-full max-w-[398px] bg-[#1E1F23] border border-white/10 rounded-[26px] p-5 shadow-2xl max-h-[86vh] flex flex-col">
+        <div class="flex items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-full bg-[#3B82F6]/25 text-[#93C5FD] flex items-center justify-center">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </span>
+            <h3 id="feedback-modal-title" class="text-[16px] font-bold text-white">Kritik &amp; Saran</h3>
+          </div>
+          <button id="btn-feedback-modal-close" type="button" class="p-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-white/85">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M18 6L6 18M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="pt-4 space-y-3 overflow-y-auto no-scrollbar">
+          <p id="feedback-modal-subtitle" class="text-[12.5px] text-[#A1A6B0] leading-relaxed">
+            Apa yang menurutmu masih kurang atau ingin ditingkatkan dari Hawa Weather?
+          </p>
+
+          <div class="flex flex-wrap gap-1.5" id="feedback-category-group">
+            <button type="button" data-feedback-cat="Fitur Kurang" class="feedback-cat-btn px-3 py-1.5 rounded-full text-[12px] font-semibold neon-pill-active transition">Fitur Kurang</button>
+            <button type="button" data-feedback-cat="Bug / Error" class="feedback-cat-btn px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#131416] text-white/75 border border-white/[0.08] transition">Bug / Error</button>
+            <button type="button" data-feedback-cat="Saran Tampilan" class="feedback-cat-btn px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#131416] text-white/75 border border-white/[0.08] transition">Saran Tampilan</button>
+            <button type="button" data-feedback-cat="Lainnya" class="feedback-cat-btn px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#131416] text-white/75 border border-white/[0.08] transition">Lainnya</button>
+          </div>
+
+          <textarea id="feedback-message" rows="4" class="w-full rounded-2xl bg-[#131416] border border-white/[0.08] px-3.5 py-3 text-[13.5px] text-white placeholder-[#6B7280] focus:outline-none focus:border-[#7DD3FC]" placeholder="Tulis kritik, saran, atau fitur yang kurang di sini..."></textarea>
+
+          <input id="feedback-contact" type="text" class="w-full rounded-2xl bg-[#131416] border border-white/[0.08] px-3.5 py-2.5 text-[13px] text-white placeholder-[#6B7280] focus:outline-none focus:border-[#7DD3FC]" placeholder="Email / WhatsApp (opsional jika ingin dibalas)" />
+
+          <button id="btn-submit-feedback" type="button" class="w-full py-3 rounded-2xl font-semibold text-[14px] bg-[#7DD3FC] text-[#070A14] hover:bg-[#BAE6FD] active:scale-[0.99] transition">
+            Kirim Masukan
+          </button>
         </div>
       </div>
     </div>
@@ -1113,6 +1179,21 @@
           clockModalTitle: 'Jam Android',
           clockIntentToast: 'Membuka aplikasi Jam Android...',
           clockIntentNote: 'Memicu intent sistem Android (SHOW_ALARMS). Di browser desktop, panel jam ini tampil sebagai fallback.',
+          groupAbout: 'Tentang & Masukan',
+          openFeedback: 'Kirim Kritik & Saran',
+          openFeedbackDesc: 'Beri tahu apa yang kurang atau fitur yang kamu inginkan di Hawa Weather.',
+          openFeedbackBadge: 'Kirim',
+          openAbout: 'Tentang Hawa Weather',
+          openAboutDesc: 'Versi aplikasi, sumber data cuaca & informasi pengembang.',
+          feedbackModalTitle: 'Kritik & Saran',
+          feedbackModalSubtitle: 'Apa yang menurutmu masih kurang atau ingin ditingkatkan dari Hawa Weather?',
+          feedbackPlaceholder: 'Tulis kritik, saran, atau fitur yang kurang di sini...',
+          feedbackContactPlaceholder: 'Email / WhatsApp (opsional jika ingin dibalas)',
+          feedbackSubmitBtn: 'Kirim Masukan',
+          feedbackEmptyToast: 'Tulis masukanmu terlebih dahulu ya.',
+          feedbackSentToast: 'Membuka aplikasi email untuk mengirim masukan...',
+          feedbackCopiedToast: 'Masukan disalin ke clipboard. Kirim ke naufalfaster@gmail.com',
+          aboutModalTitle: 'Tentang Hawa Weather',
           alarmWakeup: 'Bangun Pagi',
           alarmWork: 'Mulai Aktivitas',
           now: 'Skrg',
@@ -1247,6 +1328,21 @@
           clockModalTitle: 'Android Clock',
           clockIntentToast: 'Launching Android Clock app...',
           clockIntentNote: 'Triggered Android intent (SHOW_ALARMS). On desktop browsers, this clock dialog acts as a clean fallback.',
+          groupAbout: 'About & Feedback',
+          openFeedback: 'Send Feedback & Suggestions',
+          openFeedbackDesc: 'Tell us what is missing or what you would like improved in Hawa Weather.',
+          openFeedbackBadge: 'Send',
+          openAbout: 'About Hawa Weather',
+          openAboutDesc: 'App version, weather data sources & developer info.',
+          feedbackModalTitle: 'Feedback & Suggestions',
+          feedbackModalSubtitle: 'What do you think is missing or could be improved in Hawa Weather?',
+          feedbackPlaceholder: 'Write your feedback, suggestions, or missing features here...',
+          feedbackContactPlaceholder: 'Email / WhatsApp (optional if you want a reply)',
+          feedbackSubmitBtn: 'Send Feedback',
+          feedbackEmptyToast: 'Please write your feedback first.',
+          feedbackSentToast: 'Opening email app to send feedback...',
+          feedbackCopiedToast: 'Feedback copied to clipboard. Send to naufalfaster@gmail.com',
+          aboutModalTitle: 'About Hawa Weather',
           alarmWakeup: 'Morning Alarm',
           alarmWork: 'Start Work',
           now: 'Now',
@@ -2477,6 +2573,10 @@
         renderSettingsStates();
         updateOnlineStatusUi();
         updatePwaUiState();
+        const activeCity = savedCities[activeCityIndex] || savedCities[0];
+        if (activeCity && window.Android && typeof window.Android.updateActiveLocation === 'function') {
+          window.Android.updateActiveLocation(activeCity.name, activeCity.lat, activeCity.lon);
+        }
       }
 
       function applyVisibilityToggles() {
@@ -2561,6 +2661,23 @@
         setText('label-install-pwa', t.installPwa);
         setText('desc-install-pwa', t.installPwaDesc);
         setText('label-offline-cache', t.offlineCacheLabel);
+        setText('label-group-about', t.groupAbout);
+        setText('label-open-feedback', t.openFeedback);
+        setText('desc-open-feedback', t.openFeedbackDesc);
+        setText('badge-open-feedback', t.openFeedbackBadge);
+        setText('label-open-about', t.openAbout);
+        setText('desc-open-about', t.openAboutDesc);
+        setText('feedback-modal-title', t.feedbackModalTitle);
+        setText('feedback-modal-subtitle', t.feedbackModalSubtitle);
+        setText('btn-submit-feedback', t.feedbackSubmitBtn);
+        const fbMsgEl = document.getElementById('feedback-message');
+        if (fbMsgEl) fbMsgEl.placeholder = t.feedbackPlaceholder;
+        const fbContactEl = document.getElementById('feedback-contact');
+        if (fbContactEl) fbContactEl.placeholder = t.feedbackContactPlaceholder;
+        const appVer = (window.Android && typeof window.Android.getAppVersion === 'function')
+          ? window.Android.getAppVersion()
+          : '1.1.9';
+        setText('about-version-pill', 'v' + appVer);
 
         setText('clock-modal-title', t.clockModalTitle);
         setText('clock-intent-note', t.clockIntentNote);
@@ -3324,6 +3441,87 @@
           if (e.target.id === 'info-modal') {
             document.getElementById('info-modal').classList.remove('open');
           }
+        });
+
+        // About & Feedback Modal Handlers
+        let selectedFeedbackCategory = 'Fitur Kurang';
+        const feedbackCatBtns = document.querySelectorAll('.feedback-cat-btn');
+        feedbackCatBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedFeedbackCategory = btn.getAttribute('data-feedback-cat') || 'Lainnya';
+            feedbackCatBtns.forEach((b) => {
+              const active = b === btn;
+              b.className = active
+                ? 'feedback-cat-btn px-3 py-1.5 rounded-full text-[12px] font-semibold neon-pill-active transition'
+                : 'feedback-cat-btn px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#131416] text-white/75 border border-white/[0.08] transition';
+            });
+          });
+        });
+
+        document.getElementById('btn-open-feedback').addEventListener('click', () => {
+          document.getElementById('feedback-modal').classList.add('open');
+        });
+        document.getElementById('btn-feedback-modal-close').addEventListener('click', () => {
+          document.getElementById('feedback-modal').classList.remove('open');
+        });
+        document.getElementById('feedback-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'feedback-modal') {
+            document.getElementById('feedback-modal').classList.remove('open');
+          }
+        });
+
+        document.getElementById('btn-submit-feedback').addEventListener('click', async () => {
+          const t = I18N[settings.lang];
+          const msgEl = document.getElementById('feedback-message');
+          const contactEl = document.getElementById('feedback-contact');
+          const message = (msgEl?.value || '').trim();
+          const contact = (contactEl?.value || '').trim();
+          if (!message) {
+            showToast(t.feedbackEmptyToast);
+            return;
+          }
+
+          let launched = false;
+          if (window.Android && typeof window.Android.sendFeedbackEmail === 'function') {
+            launched = window.Android.sendFeedbackEmail(selectedFeedbackCategory, message, contact);
+          } else {
+            const subject = encodeURIComponent(`[Hawa Weather] ${selectedFeedbackCategory}`);
+            const body = encodeURIComponent(`${contact ? 'Kontak: ' + contact + '\n\n' : ''}${message}`);
+            window.location.href = `mailto:naufalfaster@gmail.com?subject=${subject}&body=${body}`;
+            launched = true;
+          }
+
+          if (launched) {
+            showToast(t.feedbackSentToast);
+          } else {
+            try {
+              await navigator.clipboard.writeText(`[${selectedFeedbackCategory}] ${message}`);
+            } catch (_) {}
+            showToast(t.feedbackCopiedToast);
+          }
+          if (msgEl) msgEl.value = '';
+          document.getElementById('feedback-modal').classList.remove('open');
+        });
+
+        document.getElementById('btn-open-about').addEventListener('click', () => {
+          const t = I18N[settings.lang];
+          const appVer = (window.Android && typeof window.Android.getAppVersion === 'function')
+            ? window.Android.getAppVersion()
+            : '1.1.9';
+          const aboutHtml = `
+            <div class="space-y-3 text-[13px] leading-relaxed">
+              <div class="p-3.5 rounded-2xl bg-[#131416] border border-white/[0.07]">
+                <div class="font-bold text-white text-[15px]">Hawa Weather <span class="text-[#7DD3FC] font-semibold">v${appVer}</span></div>
+                <div class="text-[#A1A6B0] mt-1">${settings.lang === 'id' ? 'Aplikasi prakiraan cuaca & kualitas udara real-time.' : 'Real-time weather forecast & air quality app.'}</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-[#131416] border border-white/[0.07] space-y-1.5">
+                <div><span class="text-[#8E929B]">${settings.lang === 'id' ? 'Pengembang:' : 'Developer:'}</span> <span class="text-white font-medium">Naufal Irfansyah Saputra</span></div>
+                <div><span class="text-[#8E929B]">${settings.lang === 'id' ? 'Sumber Data:' : 'Data Source:'}</span> <span class="text-white font-medium">Open-Meteo &amp; RainViewer</span></div>
+                <div><span class="text-[#8E929B]">Email:</span> <span class="text-[#7DD3FC]">naufalfaster@gmail.com</span></div>
+              </div>
+            </div>
+          `;
+          openInfoModal(t.aboutModalTitle, aboutHtml);
         });
 
         // Sticky Header Blur on Scroll + Pull-to-Refresh + Horizontal City Swipe

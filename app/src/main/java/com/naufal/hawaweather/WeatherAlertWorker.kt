@@ -7,8 +7,15 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.Location
 import android.location.LocationManager
 import android.os.Build
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import kotlin.math.abs
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -156,9 +163,12 @@ class WeatherAlertWorker(
     companion object {
         private const val WORK_NAME = "hawa_weather_alerts_periodic"
         private const val CHANNEL_ID = "hawa_weather_alerts"
-        private const val PREFS_ALERTS = "hawa_weather_alerts_prefs"
+        const val PREFS_ALERTS = "hawa_weather_alerts_prefs"
         private const val KEY_LAST_RAIN_MS = "last_rain_alert_ms"
         private const val KEY_LAST_MORNING_DAY = "last_morning_day"
+        const val KEY_ACTIVE_CITY = "active_city_name"
+        const val KEY_ACTIVE_LAT = "active_lat"
+        const val KEY_ACTIVE_LON = "active_lon"
 
         fun schedule(context: Context) {
             val constraints = Constraints.Builder()
@@ -196,14 +206,12 @@ class WeatherAlertWorker(
         }
 
         private fun resolveLocation(context: Context): Pair<String, Pair<Double, Double>> {
-            val widgetPrefs = context.getSharedPreferences(HawaWidget.PREFS, Context.MODE_PRIVATE)
-            for ((k, v) in widgetPrefs.all) {
-                if (k.startsWith("city_") && v is String) {
-                    val coords = HawaWidget.CITIES[v]
-                    if (coords != null) return v to coords
-                }
-            }
+            val alertPrefs = context.getSharedPreferences(PREFS_ALERTS, Context.MODE_PRIVATE)
+            val savedCity = alertPrefs.getString(KEY_ACTIVE_CITY, null)?.takeIf { it.isNotBlank() }
+            val savedLat = alertPrefs.getString(KEY_ACTIVE_LAT, null)?.toDoubleOrNull()
+            val savedLon = alertPrefs.getString(KEY_ACTIVE_LON, null)?.toDoubleOrNull()
 
+            // 1. Always prioritize the device's current GPS / Network location
             val hasLocation = ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -215,18 +223,90 @@ class WeatherAlertWorker(
 
             if (hasLocation) {
                 val lm = context.getSystemService(LocationManager::class.java)
-                val loc = try {
-                    lm?.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-                        ?: lm?.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                } catch (_: SecurityException) {
-                    null
+                val providers = listOf(
+                    LocationManager.GPS_PROVIDER,
+                    LocationManager.NETWORK_PROVIDER,
+                    LocationManager.PASSIVE_PROVIDER,
+                )
+                val bestLoc: Location? = providers.mapNotNull { provider ->
+                    try {
+                        lm?.getLastKnownLocation(provider)
+                    } catch (_: SecurityException) {
+                        null
+                    }
+                }.maxByOrNull { it.time }
+
+                if (bestLoc != null) {
+                    val lat = bestLoc.latitude
+                    val lon = bestLoc.longitude
+                    val resolvedName = reverseGeocodeCity(context, lat, lon)
+                        ?: if (savedCity != null && savedLat != null && savedLon != null &&
+                            abs(savedLat - lat) < 0.25 && abs(savedLon - lon) < 0.25
+                        ) {
+                            savedCity
+                        } else {
+                            "Lokasi Terkini"
+                        }
+                    return resolvedName to (lat to lon)
                 }
-                if (loc != null) {
-                    return "Lokasi Anda" to (loc.latitude to loc.longitude)
+            }
+
+            // 2. Fall back to the active location synced from the WebView
+            if (savedCity != null && savedLat != null && savedLon != null) {
+                return savedCity to (savedLat to savedLon)
+            }
+
+            // 3. Fall back to widget city if configured
+            val widgetPrefs = context.getSharedPreferences(HawaWidget.PREFS, Context.MODE_PRIVATE)
+            for ((k, v) in widgetPrefs.all) {
+                if (k.startsWith("city_") && v is String) {
+                    val coords = HawaWidget.CITIES[v]
+                    if (coords != null) return v to coords
                 }
             }
 
             return "Jakarta" to (HawaWidget.CITIES["Jakarta"] ?: (-6.2088 to 106.8456))
+        }
+
+        private fun reverseGeocodeCity(context: Context, lat: Double, lon: Double): String? {
+            try {
+                if (Geocoder.isPresent()) {
+                    @Suppress("DEPRECATION")
+                    val list = Geocoder(context, Locale("id", "ID")).getFromLocation(lat, lon, 1)
+                    val addr = list?.firstOrNull()
+                    val name = addr?.locality ?: addr?.subAdminArea ?: addr?.adminArea
+                    if (!name.isNullOrBlank()) return name
+                }
+            } catch (_: Exception) {
+                // Fall back to HTTP reverse geocoding below
+            }
+
+            return try {
+                val url = URL(
+                    "https://api.bigdatacloud.net/data/reverse-geocode-client" +
+                        "?latitude=$lat&longitude=$lon&localityLanguage=id"
+                )
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    setRequestProperty("Accept", "application/json")
+                }
+                if (conn.responseCode in 200..299) {
+                    conn.inputStream.bufferedReader().use { r ->
+                        val json = JSONObject(r.readText())
+                        listOf(
+                            json.optString("locality"),
+                            json.optString("city"),
+                            json.optString("principalSubdivision"),
+                        ).firstOrNull { it.isNotBlank() }
+                    }.also { conn.disconnect() }
+                } else {
+                    conn.disconnect()
+                    null
+                }
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 }

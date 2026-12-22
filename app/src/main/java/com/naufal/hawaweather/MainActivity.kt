@@ -112,6 +112,52 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun pinClockWidget(): Boolean = activity.requestPinWidget(HawaClockWidget::class.java)
+
+        @JavascriptInterface
+        fun updateActiveLocation(cityName: String, lat: Double, lon: Double) {
+            if (cityName.isBlank() || lat.isNaN() || lon.isNaN()) return
+            activity.getSharedPreferences(WeatherAlertWorker.PREFS_ALERTS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(WeatherAlertWorker.KEY_ACTIVE_CITY, cityName.trim())
+                .putString(WeatherAlertWorker.KEY_ACTIVE_LAT, lat.toString())
+                .putString(WeatherAlertWorker.KEY_ACTIVE_LON, lon.toString())
+                .apply()
+        }
+
+        @JavascriptInterface
+        fun getAppVersion(): String = try {
+            val pInfo = activity.packageManager.getPackageInfo(activity.packageName, 0)
+            pInfo.versionName ?: "1.1.9"
+        } catch (_: Exception) {
+            "1.1.9"
+        }
+
+        @JavascriptInterface
+        fun sendFeedbackEmail(category: String, message: String, contact: String): Boolean {
+            val version = getAppVersion()
+            val subject = "[Hawa Weather v$version] $category"
+            val body = buildString {
+                appendLine("Kategori: $category")
+                if (contact.isNotBlank()) appendLine("Kontak: $contact")
+                appendLine("Versi App: $version")
+                appendLine("Perangkat: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
+                appendLine()
+                appendLine("Pesan / Masukan:")
+                appendLine(message)
+            }
+            val uri = android.net.Uri.parse(
+                "mailto:naufalfaster@gmail.com?subject=${android.net.Uri.encode(subject)}&body=${android.net.Uri.encode(body)}"
+            )
+            return try {
+                val intent = Intent(Intent.ACTION_SENDTO, uri).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                activity.startActivity(intent)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 
     fun requestPinWidget(providerClass: Class<*>): Boolean {
