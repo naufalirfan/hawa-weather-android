@@ -483,6 +483,15 @@
 
           <!-- Manage Cities & Settings -->
           <div class="flex items-center gap-1 shrink-0">
+            <button id="btn-share-weather" type="button" class="p-2 rounded-full hover:bg-white/[0.08] active:scale-95 transition" aria-label="Share Weather">
+              <svg class="w-5 h-5 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="18" cy="5" r="3"></circle>
+                <circle cx="6" cy="12" r="3"></circle>
+                <circle cx="18" cy="19" r="3"></circle>
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+              </svg>
+            </button>
             <button id="btn-to-cities" type="button" class="p-2 rounded-full hover:bg-white/[0.08] active:scale-95 transition" aria-label="Manage Cities">
               <svg class="w-5 h-5 text-white/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                 <line x1="4" y1="7" x2="20" y2="7"></line>
@@ -950,6 +959,29 @@
             <div class="flex items-center justify-between gap-3 px-5 py-4">
               <span id="label-offline-cache" class="text-[14px] text-white/85">Status Cache Offline</span>
               <span id="settings-cache-status" class="text-[12.5px] font-semibold text-emerald-400">Online • Tersimpan</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3B. DAILY WEATHER ALERTS (Notifikasi Cuaca Harian) -->
+        <div>
+          <div class="text-[12.5px] font-semibold text-[#8E929B] px-2 pb-2">Notifikasi Cuaca &amp; Hujan</div>
+          <div class="matte-card divide-y divide-white/[0.06] overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-5 py-3.5">
+              <div class="min-w-0 pr-2">
+                <div class="text-[14px] font-medium text-white">Peringatan Hujan &amp; Cuaca Pagi</div>
+                <div class="text-[11.5px] text-[#8E929B] mt-0.5">Otomatis mengikuti lokasi GPS terkini Anda.</div>
+              </div>
+              <button id="btn-toggle-alerts" type="button" class="px-3.5 py-1.5 rounded-full text-[12px] font-semibold neon-pill-active shrink-0 transition">Aktif</button>
+            </div>
+            <div class="flex items-center justify-between gap-3 px-5 py-3.5">
+              <span class="text-[13.5px] font-medium text-white">Jam Ringkasan Pagi</span>
+              <div class="flex items-center gap-1 bg-[#131416] p-1 rounded-full border border-white/[0.07]">
+                <button type="button" data-alert-hour="6" class="alert-hour-btn px-2.5 py-1 rounded-full text-[11.5px] font-semibold text-white/70 transition">06:00</button>
+                <button type="button" data-alert-hour="7" class="alert-hour-btn px-2.5 py-1 rounded-full text-[11.5px] font-semibold neon-pill-active transition">07:00</button>
+                <button type="button" data-alert-hour="8" class="alert-hour-btn px-2.5 py-1 rounded-full text-[11.5px] font-semibold text-white/70 transition">08:00</button>
+                <button type="button" data-alert-hour="9" class="alert-hour-btn px-2.5 py-1 rounded-full text-[11.5px] font-semibold text-white/70 transition">09:00</button>
+              </div>
             </div>
           </div>
         </div>
@@ -3523,6 +3555,88 @@
           `;
           openInfoModal(t.aboutModalTitle, aboutHtml);
         });
+
+        // Share Weather Button
+        const shareWeatherBtn = document.getElementById('btn-share-weather');
+        if (shareWeatherBtn) {
+          shareWeatherBtn.addEventListener('click', async () => {
+            const city = savedCities[activeCityIndex] || savedCities[0];
+            if (!city) return;
+            const today = city.daily[1] || city.daily[0];
+            const t = I18N[settings.lang];
+            const condLabel = (t.conditions && t.conditions[today.condition]) || today.condition;
+            const shareText = `🌤️ Cuaca di ${city.name}: ${formatTemp(city.temp)} (${condLabel})\n` +
+              `Suhu hari ini: ${formatTemp(today.min)} – ${formatTemp(today.max)} • AQI: ${city.aqi || '-'}\n\n` +
+              `Pantau radar hujan & cuaca real-time di Hawa Weather:\nhttps://play.google.com/store/apps/details?id=id.my.naufalputra.hawa`;
+
+            if (window.Android && typeof window.Android.shareWeather === 'function') {
+              window.Android.shareWeather(shareText);
+            } else if (navigator.share) {
+              try {
+                await navigator.share({ title: `Cuaca ${city.name}`, text: shareText });
+              } catch (_) {}
+            } else {
+              try {
+                await navigator.clipboard.writeText(shareText);
+                showToast(settings.lang === 'id' ? 'Info cuaca disalin!' : 'Weather info copied!');
+              } catch (_) {}
+            }
+          });
+        }
+
+        // Daily Weather Alert Preferences (Toggle & Hour)
+        const alertToggleBtn = document.getElementById('btn-toggle-alerts');
+        const alertHourBtns = document.querySelectorAll('.alert-hour-btn');
+        function renderAlertPrefsUi() {
+          const enabled = (window.Android && typeof window.Android.isAlertsEnabled === 'function')
+            ? window.Android.isAlertsEnabled()
+            : true;
+          const hour = (window.Android && typeof window.Android.getAlertHour === 'function')
+            ? window.Android.getAlertHour()
+            : 7;
+          if (alertToggleBtn) {
+            alertToggleBtn.textContent = enabled ? 'Aktif' : 'Nonaktif';
+            alertToggleBtn.className = enabled
+              ? 'px-3.5 py-1.5 rounded-full text-[12px] font-semibold neon-pill-active shrink-0 transition'
+              : 'px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-white/[0.08] text-white/60 shrink-0 transition';
+          }
+          alertHourBtns.forEach((b) => {
+            const h = Number(b.getAttribute('data-alert-hour'));
+            b.className = h === hour
+              ? 'alert-hour-btn px-2.5 py-1 rounded-full text-[11.5px] font-semibold neon-pill-active transition'
+              : 'alert-hour-btn px-2.5 py-1 rounded-full text-[11.5px] font-semibold text-white/70 transition';
+          });
+        }
+        renderAlertPrefsUi();
+        if (alertToggleBtn) {
+          alertToggleBtn.addEventListener('click', () => {
+            if (window.Android && typeof window.Android.isAlertsEnabled === 'function' && typeof window.Android.setAlertsEnabled === 'function') {
+              const next = !window.Android.isAlertsEnabled();
+              window.Android.setAlertsEnabled(next);
+              renderAlertPrefsUi();
+              showToast(next ? 'Notifikasi cuaca diaktifkan' : 'Notifikasi cuaca dimatikan');
+            }
+          });
+        }
+        alertHourBtns.forEach((b) => {
+          b.addEventListener('click', () => {
+            const h = Number(b.getAttribute('data-alert-hour'));
+            if (window.Android && typeof window.Android.setAlertHour === 'function') {
+              window.Android.setAlertHour(h);
+              renderAlertPrefsUi();
+              showToast(`Ringkasan cuaca pagi diatur ke ${String(h).padStart(2, '0')}:00`);
+            }
+          });
+        });
+
+        // Deep-link from Rain Alert Notification directly to Radar section
+        window.scrollToRadarSection = () => {
+          switchView('view-main');
+          const radarEl = document.getElementById('section-radar');
+          if (radarEl) {
+            radarEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        };
 
         // Sticky Header Blur on Scroll + Pull-to-Refresh + Horizontal City Swipe
         const viewMain = document.getElementById('view-main');

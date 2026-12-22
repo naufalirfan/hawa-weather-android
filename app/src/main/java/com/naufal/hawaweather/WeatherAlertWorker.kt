@@ -52,6 +52,7 @@ object WeatherAlertLogic {
         dayOfYear: Int,
         lastRainAlertMs: Long,
         lastMorningDay: Int,
+        morningHour: Int = 7,
     ): AlertContent? {
         val tempStr = "${summary.current.temp.roundToInt()}°C"
         val feelsStr = "${summary.current.feels.roundToInt()}°C"
@@ -68,12 +69,13 @@ object WeatherAlertLogic {
             return AlertContent(
                 notificationId = 1001,
                 title = "🌧️ Siap-siap Hujan di $cityLabel",
-                body = "$probText ($tempStr). Jangan lupa bawa payung!",
+                body = "$probText ($tempStr) — ketuk untuk pantau awan di Radar Hujan!",
                 isRainAlert = true,
             )
         }
 
-        if (hourOfDay in 6..9 && lastMorningDay != dayOfYear) {
+        val startHour = morningHour.coerceIn(5, 11)
+        if (hourOfDay in startHour..(startHour + 2) && lastMorningDay != dayOfYear) {
             val icon = Weather.icon(summary.current.code)
             val cond = Weather.conditionName(summary.current.code)
             return AlertContent(
@@ -103,6 +105,9 @@ class WeatherAlertWorker(
             ?: return Result.retry()
 
         val prefs = applicationContext.getSharedPreferences(PREFS_ALERTS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_ALERTS_ENABLED, true)) {
+            return Result.success()
+        }
         val nowMs = System.currentTimeMillis()
         val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
         val hour = cal.get(Calendar.HOUR_OF_DAY)
@@ -116,6 +121,7 @@ class WeatherAlertWorker(
             dayOfYear = day,
             lastRainAlertMs = prefs.getLong(KEY_LAST_RAIN_MS, 0L),
             lastMorningDay = prefs.getInt(KEY_LAST_MORNING_DAY, -1),
+            morningHour = prefs.getInt(KEY_MORNING_HOUR, 7),
         ) ?: return Result.success()
 
         showNotification(alert)
@@ -135,6 +141,7 @@ class WeatherAlertWorker(
         ensureChannel(applicationContext)
         val openIntent = Intent(applicationContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_SECTION, if (alert.isRainAlert) "radar" else "main")
         }
         val pendingIntent = PendingIntent.getActivity(
             applicationContext,
@@ -169,6 +176,9 @@ class WeatherAlertWorker(
         const val KEY_ACTIVE_CITY = "active_city_name"
         const val KEY_ACTIVE_LAT = "active_lat"
         const val KEY_ACTIVE_LON = "active_lon"
+        const val KEY_ALERTS_ENABLED = "alerts_enabled"
+        const val KEY_MORNING_HOUR = "morning_alert_hour"
+        const val EXTRA_OPEN_SECTION = "open_section"
 
         fun schedule(context: Context) {
             val constraints = Constraints.Builder()

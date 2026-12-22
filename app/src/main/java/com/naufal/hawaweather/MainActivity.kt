@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var web: WebView
     private lateinit var googleSignInClient: GoogleSignInClient
+    private var pendingOpenSection: String? = null
 
     private val googleSignInLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -122,6 +123,51 @@ class MainActivity : ComponentActivity() {
                 .putString(WeatherAlertWorker.KEY_ACTIVE_LAT, lat.toString())
                 .putString(WeatherAlertWorker.KEY_ACTIVE_LON, lon.toString())
                 .apply()
+        }
+
+        @JavascriptInterface
+        fun isAlertsEnabled(): Boolean =
+            activity.getSharedPreferences(WeatherAlertWorker.PREFS_ALERTS, Context.MODE_PRIVATE)
+                .getBoolean(WeatherAlertWorker.KEY_ALERTS_ENABLED, true)
+
+        @JavascriptInterface
+        fun setAlertsEnabled(enabled: Boolean) {
+            activity.getSharedPreferences(WeatherAlertWorker.PREFS_ALERTS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(WeatherAlertWorker.KEY_ALERTS_ENABLED, enabled)
+                .apply()
+        }
+
+        @JavascriptInterface
+        fun getAlertHour(): Int =
+            activity.getSharedPreferences(WeatherAlertWorker.PREFS_ALERTS, Context.MODE_PRIVATE)
+                .getInt(WeatherAlertWorker.KEY_MORNING_HOUR, 7)
+
+        @JavascriptInterface
+        fun setAlertHour(hour: Int) {
+            activity.getSharedPreferences(WeatherAlertWorker.PREFS_ALERTS, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(WeatherAlertWorker.KEY_MORNING_HOUR, hour.coerceIn(5, 11))
+                .apply()
+        }
+
+        @JavascriptInterface
+        fun shareWeather(text: String): Boolean {
+            if (text.isBlank()) return false
+            return try {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Prakiraan Cuaca — Hawa Weather")
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                val chooser = Intent.createChooser(shareIntent, "Bagikan Cuaca").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                activity.startActivity(chooser)
+                true
+            } catch (_: Exception) {
+                false
+            }
         }
 
         @JavascriptInterface
@@ -245,6 +291,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingOpenSection = intent?.getStringExtra(WeatherAlertWorker.EXTRA_OPEN_SECTION)
 
         // Set matching dark status bar color
         window.statusBarColor = Color.parseColor("#070A14")
@@ -313,6 +360,15 @@ class MainActivity : ComponentActivity() {
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     android.util.Log.i("HawaWeb", "PAGE_FINISHED $url")
+                    if (pendingOpenSection == "radar") {
+                        pendingOpenSection = null
+                        view.postDelayed({
+                            view.evaluateJavascript(
+                                "window.scrollToRadarSection && window.scrollToRadarSection()",
+                                null
+                            )
+                        }, 600)
+                    }
                 }
                 override fun onReceivedError(
                     view: WebView, req: WebResourceRequest,
@@ -379,7 +435,7 @@ class MainActivity : ComponentActivity() {
             loadUrl("file:///android_asset/index.html")
         }
 
-        // Request location + notification permissions (Android 13+) for weather & rain alerts
+        // Request location + notification permissions after initial UI renders to reduce first-open friction
         val permissions = mutableListOf(
             android.Manifest.permission.ACCESS_FINE_LOCATION,
             android.Manifest.permission.ACCESS_COARSE_LOCATION
@@ -387,7 +443,11 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permissions.add(android.Manifest.permission.POST_NOTIFICATIONS)
         }
-        locationPermissionLauncher.launch(permissions.toTypedArray())
+        web.postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                locationPermissionLauncher.launch(permissions.toTypedArray())
+            }
+        }, 1200)
 
         // Schedule background weather summary & rain alert worker
         WeatherAlertWorker.schedule(this)
@@ -417,6 +477,16 @@ class MainActivity : ComponentActivity() {
                 if (web.canGoBack()) web.goBack() else finish()
             }
         })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getStringExtra(WeatherAlertWorker.EXTRA_OPEN_SECTION) == "radar" && ::web.isInitialized) {
+            web.post {
+                web.evaluateJavascript("window.scrollToRadarSection && window.scrollToRadarSection()", null)
+            }
+        }
     }
 
     override fun onResume() {
